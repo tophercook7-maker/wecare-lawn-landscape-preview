@@ -55,7 +55,7 @@ button.go{width:100%;margin-top:20px;font:inherit;font-weight:700;font-size:1rem
     <label for="ph">Cell phone</label>
     <input id="ph" type="tel" inputmode="tel" placeholder="(501) 555-0123">
     <label for="em">Email <span class="hint" style="font-weight:400">(optional)</span></label>
-    <input id="em" type="email" placeholder="you@email.com">
+    <input id="em" type="email" autocapitalize="off" autocorrect="off" placeholder="you@email.com (any email works, or leave blank)">
     <label for="ad">Home address</label>
     <input id="ad" placeholder="Street, city, ST ZIP">
     <div class="row">
@@ -133,7 +133,7 @@ fillWho();
 if(window.WeCareCloud && WeCareCloud.team){
   WeCareCloud.team("list").then(function(res){ if(res && res.employees && res.employees.length){ ROSTER=res.employees; fillWho(); } });
 }
-function msg(t){var m=document.getElementById("msg");m.className="msg err";m.textContent=t;}
+function msg(t){var m=document.getElementById("msg");m.className="msg err";m.textContent=t;try{m.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}}
 function submitEmp(){
   var who=document.getElementById("who").value;
   if(!who){msg("Please choose your name (or 'I'm new').");return;}
