@@ -327,11 +327,11 @@ body.viewer .editor-only{display:none!important}
     <h2>📆 Sync jobs to your phone &amp; Google Calendar</h2>
     <p class="mini" style="margin-top:-2px">Subscribe once — every job on your board shows up automatically on your iPhone and in Google Calendar, and refreshes on its own. Reschedule a job here and the calendars update.</p>
     <div class="field" style="margin-top:10px"><label>Your private calendar link</label>
-      <input id="calSubUrl" readonly onclick="this.select()" value="https://fqqbzsxvxpcfwovbunth.supabase.co/functions/v1/calendar?key=wc_a0eef5f5265867b285e6cb50c870b076" style="font-size:.82rem">
+      <input id="calSubUrl" readonly onclick="this.select()" value="Loading your private link…" style="font-size:.82rem">
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
       <button class="btn p" onclick="copyCalUrl()">📋 Copy link</button>
-      <a class="btn" href="webcal://fqqbzsxvxpcfwovbunth.supabase.co/functions/v1/calendar?key=wc_a0eef5f5265867b285e6cb50c870b076">📱 Add to iPhone</a>
+      <a class="btn" id="calWebcal" href="#">📱 Add to iPhone</a>
     </div>
     <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;color:var(--green-deep);font-size:.9rem">How to add it (iPhone &amp; Google)</summary>
       <div class="mini" style="margin-top:8px;line-height:1.7">
@@ -1926,5 +1926,14 @@ if(true){ /* field.html: log always on */
 }
 </script>
 <script src="js/wecare-onboard.js?v=0834"></script>
+<script>/* 12-14: calendar link is fetched after the owner signs in; never hardcode the key */
+(function(){var B="https://fqqbzsxvxpcfwovbunth.supabase.co/functions/v1/calendar";
+function load(){var el=document.getElementById("calSubUrl");if(!el)return;var a=document.getElementById("calWebcal"),s=null;
+try{s=JSON.parse(localStorage.getItem("wecare_session"))}catch(e){}
+if(!s||!s.access_token){el.value="Sign in to the office app to see your link";return;}
+fetch(B+"?getkey=1",{headers:{Authorization:"Bearer "+s.access_token}}).then(function(r){return r.ok?r.json():null}).then(function(d){
+if(d&&d.key){var u=B+"?key="+d.key;el.value=u;if(a)a.href=u.replace("https://","webcal://");}else{el.value="Sign in again to see your link";}}).catch(function(){});}
+if(document.readyState!=="loading")load();else document.addEventListener("DOMContentLoaded",load);setTimeout(load,3000);})();
+</script>
 </body>
 </html>
