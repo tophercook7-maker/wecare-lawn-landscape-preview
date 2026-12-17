@@ -156,6 +156,7 @@ function submitBooking(){
   var go=document.getElementById("go"); go.disabled=true; var goTxt=go.textContent; go.textContent="Sending…";
   // Only show success AFTER the booking is confirmed saved to the cloud.
   WeCareCloud.save("wecare_consults",rec).then(function(ok){
+    if(window.WeCareIntake) WeCareIntake.send("booking",rec,ok?null:{source:"Website booking (database save FAILED, customer asked to retry)"});
     if(!ok){ go.disabled=false; go.textContent=goTxt; msg("We couldn't send that just now — please check your connection and try again, or call (501) 627-4384."); return; }
     var all=load("wecare_consults",[]); all.push(rec); try{localStorage.setItem("wecare_consults",JSON.stringify(all));}catch(e){}
     document.getElementById("form").style.display="none";

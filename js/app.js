@@ -245,6 +245,7 @@ var Sage=(function(){
       service:data.service,detail:data.detail||(data.sqft?data.sqft+" sq ft sod":""),
       sqft:data.sqft||null,when:data.when,source:"AI Assistant (Sage)"
     });
+    if(window.WeCareIntake) WeCareIntake.send("chat",lead);
     var extra="";
     if(data._svcKey==="sod"&&data.sqft){var e=sodEstimate(data.sqft);
       if(e.escalate){ extra="<br><br>That’s about <b>"+e.pallets+" pallets</b> — a nice big order. Derrick will get you a custom delivery quote and the best pricing."; }
@@ -279,7 +280,7 @@ var Sage=(function(){
     var text=llmHist.filter(function(m){return m.role==="user";}).map(function(m){return m.content;}).join("  ");
     var phone=(text.match(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/)||[])[0];
     if(!phone) return;                       // no contact yet → nothing to file
-    var name=""; var nm=text.match(/\b(?:i'?m|i am|my name'?s|my name is|this is|it'?s)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/);
+    var name=""; var nm=text.match(/\b(?:[Ii]'?m|[Ii] am|[Mm]y name'?s|[Mm]y name is|[Tt]his is|it'?s)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/);  // 12-16: "I'm Jane" (capital I) used to miss
     if(nm) name=nm[1];
     var email=(text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/)||[])[0]||"";
     var svc="General inquiry", low=text.toLowerCase();
@@ -294,6 +295,7 @@ var Sage=(function(){
     var detail=llmHist.filter(function(m){return m.role==="user";}).slice(-3).map(function(m){return m.content;}).join(" · ");
     var saved=window.WeCareLeads.save({name:name||"Website visitor", phone:phone, email:email, service:svc,
       detail:detail.slice(0,300), source:"Sage chat", stage:"New"});
+    if(window.WeCareIntake) WeCareIntake.send("chat",saved);
     _leadId=(saved&&saved.id)||"";
     if(convoId) window.WeCareConvos.patch(convoId,{customer:{name:name||"",phone:phone,email:email}, service:svc});
     _leadSaved=true;
@@ -345,6 +347,7 @@ var Sage=(function(){
         msgs.appendChild(b); scroll(); logTurn("sage",reply);
         if(bk.rec){                                // CONFIRM the booking write; if it fails, don't leave the customer thinking they're booked
           WeCareCloud.save("wecare_consults", bk.rec).then(function(okSaved){
+            if(window.WeCareIntake) WeCareIntake.send("booking",bk.rec,okSaved?null:{source:"Sage (AI chat) booking (database save FAILED)"});
             if(!okSaved){
               _booked=false;                       // allow a retry later in the chat
               var warn="Quick heads-up — I had a hiccup saving that on my end. So you don't slip through the cracks, please call or text us at "+BIZ.phone+" and mention "+(bk.rec.service||"your project")+" and I'll make sure Derrick has it.";
@@ -454,11 +457,26 @@ window.Sage=Sage;
 /* ---------- Simple lead forms on page ---------- */
 function initPageForms(){
   document.querySelectorAll("form[data-lead]").forEach(function(f){
+    // spam trap (12-16): a field people never see; bots fill it. Off-screen, not display:none,
+    // so autofill-happy bots still find it. Real visitors see no change.
+    var hp=document.createElement("input");
+    hp.type="text"; hp.name="wc_website"; hp.tabIndex=-1; hp.autocomplete="off"; hp.setAttribute("aria-hidden","true");
+    hp.style.cssText="position:absolute;left:-9999px;top:auto;width:1px;height:1px;opacity:0;";
+    f.appendChild(hp);
+    var shownAt=Date.now();
     f.addEventListener("submit",function(e){
       e.preventDefault();
       var fd=new FormData(f),o={};fd.forEach(function(v,k){o[k]=v});
+      var trap=o.wc_website||""; delete o.wc_website;
       o.source=f.getAttribute("data-lead")||"Website form";
-      window.WeCareLeads.save(o);
+      var saved=window.WeCareLeads.save(o);
+      if(window.WeCareIntake){
+        // carry page-specific fields (contact name, property type, sq ft...) into the alert copy
+        var std={name:1,phone:1,email:1,service:1,detail:1,address:1,when:1,source:1,id:1,created:1,stage:1};
+        var more=Object.keys(saved||{}).filter(function(k){return !std[k]&&saved[k]&&typeof saved[k]!=="object";})
+          .map(function(k){return k+": "+saved[k];}).join(" · ");
+        WeCareIntake.send("form",saved,{hp:trap,ms:Date.now()-shownAt,detail:[saved.detail||"",more].filter(Boolean).join(" · ")});
+      }
       var msg=f.querySelector("[data-ok]");
       f.querySelectorAll("input,select,textarea,button").forEach(function(x){x.disabled=true});
       if(msg){msg.style.display="block";msg.scrollIntoView({behavior:"smooth",block:"center"});}

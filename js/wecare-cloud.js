@@ -404,6 +404,29 @@ function removeRow(key, id){
     .catch(function(e){ logEv("REMOVE "+store.table+" "+id+" -> NETERR "+e); return false; }); // stays pending + retried
 }
 
+// LEAD INTAKE (12-16): a second, independent copy of every customer lead goes to a
+// small Cloudflare Worker that pushes an instant "new lead" alert to Topher and feeds
+// Sage's morning report. Fire-and-forget: it never blocks or changes what the customer
+// sees, and the Supabase write above stays the main record. No secrets here.
+// text/plain keeps it a "simple" request (no CORS preflight); the Worker still checks Origin.
+var INTAKE_URL="https://wecare-lead-intake.henryai.workers.dev/lead";
+var _intakeSent={};
+function intakeSend(kind, o, extra){
+  try{
+    if(!o||!o.id||_intakeSent[o.id]) return;
+    if(sessionValid() && window.WECARE_SYNC) return;   // owner editing in the office tools, not a new customer
+    _intakeSent[o.id]=1;
+    var b={kind:kind,id:o.id,name:o.name||"",phone:o.phone||"",email:o.email||"",service:o.service||"",
+      detail:o.detail||o.notes||"",address:o.address||"",when:o.when||"",date:o.date||"",time:o.time||"",
+      source:o.source||"",page:location.pathname};
+    if(extra){ for(var k in extra){ if(extra.hasOwnProperty(k)) b[k]=extra[k]; } }
+    fetch(INTAKE_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify(b),keepalive:true})
+      .then(function(r){ logEv("intake "+o.id+" -> "+r.status); })
+      .catch(function(e){ logEv("intake "+o.id+" -> NETERR "+e); });
+  }catch(e){}
+}
+window.WeCareIntake={send:intakeSend, url:INTAKE_URL};
+
 window.WeCareCloud={pull:pullAll, url:URL_, uploadPhoto:uploadPhoto, team:team, save:saveConfirmed,
   remove:removeRow, flush:flushOutbox, flushDeletes:flushPendingDeletes, pending:outboxCount, log:function(){return _log.slice();},
   login:login, logout:logout, refreshSession:refreshSession, changePassword:changePassword,
